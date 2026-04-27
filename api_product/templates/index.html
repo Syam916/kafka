@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sync API - Order Portal</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --bg: #0f172a;
+            --card: #1e293b;
+            --text: #f8fafc;
+        }
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 2rem;
+            margin: 0;
+        }
+        .container {
+            background: var(--card);
+            padding: 2rem;
+            border-radius: 1rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            width: 400px;
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+        h1 { margin-bottom: 1.5rem; font-size: 1.5rem; }
+        input {
+            width: 100%;
+            padding: 0.75rem;
+            margin-bottom: 1rem;
+            border-radius: 0.5rem;
+            border: 1px solid #334155;
+            background: #0f172a;
+            color: white;
+            box-sizing: border-box;
+        }
+        button {
+            width: 100%;
+            padding: 0.75rem;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 0.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        button:disabled { opacity: 0.5; }
+        #results {
+            margin-top: 1.5rem;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            background: #0f172a;
+            display: none;
+        }
+        .loader {
+            border: 3px solid #334155;
+            border-top: 3px solid var(--primary);
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            margin-right: 10px;
+            vertical-align: middle;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        .order-list {
+            width: 80%;
+            max-width: 800px;
+            background: var(--card);
+            padding: 1rem;
+            border-radius: 1rem;
+        }
+        table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+        th, td { padding: 0.75rem; text-align: left; border-bottom: 1px solid #334155; }
+        th { color: #94a3b8; }
+        .status-badge {
+            padding: 0.25rem 0.5rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            background: #064e3b;
+            color: #4ade80;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📦 Sync Order Portal</h1>
+        <p>Wait for DB + Email processing</p>
+        <input type="text" id="product" placeholder="Product Name" value="Premium Gadget">
+        <input type="email" id="email" placeholder="Customer Email" value="test@example.com">
+        <button id="submitBtn" onclick="submitOrder()">Place Order (Synchronous)</button>
+        
+        <div id="results">
+            <div id="loadingText"><div class="loader"></div> Processing...</div>
+            <div id="doneText" style="display:none">
+                <p style="color: #4ade80">✅ Order Complete!</p>
+                <p>Response Time: <span id="responseTime">0</span> ms</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="order-list">
+        <h2>Recent Orders</h2>
+        <table id="orderTable">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Product</th>
+                    <th>Email</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody id="orderBody">
+                <!-- Orders will appear here -->
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        async function fetchOrders() {
+            const res = await fetch('/orders');
+            const orders = await res.json();
+            const body = document.getElementById('orderBody');
+            body.innerHTML = '';
+            orders.forEach(o => {
+                body.innerHTML += `
+                    <tr>
+                        <td style="font-size: 0.7rem; color: #94a3b8">${o.order_id}</td>
+                        <td>${o.product}</td>
+                        <td>${o.email}</td>
+                        <td><span class="status-badge">${o.status}</span></td>
+                    </tr>
+                `;
+            });
+        }
+
+        async function submitOrder() {
+            const btn = document.getElementById('submitBtn');
+            const results = document.getElementById('results');
+            const loadingText = document.getElementById('loadingText');
+            const doneText = document.getElementById('doneText');
+            
+            btn.disabled = true;
+            results.style.display = 'block';
+            loadingText.style.display = 'block';
+            doneText.style.display = 'none';
+
+            const start = performance.now();
+            
+            try {
+                const response = await fetch('/submit', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        product: document.getElementById('product').value,
+                        email: document.getElementById('email').value
+                    })
+                });
+                
+                await response.json();
+                const end = performance.now();
+                
+                loadingText.style.display = 'none';
+                doneText.style.display = 'block';
+                document.getElementById('responseTime').innerText = Math.round(end - start);
+                
+                // Refresh list
+                fetchOrders();
+                
+            } catch (error) {
+                alert('Error: ' + error);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // Initial fetch
+        fetchOrders();
+    </script>
+</body>
+</html>
